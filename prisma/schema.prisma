@@ -24,26 +24,38 @@ enum Role {
 }
 
 model Campaign {
-  id             String          @id @default(cuid())
+  id             String                   @id @default(cuid())
   name           String
   description    String?
   senderName     String?
   emailSignature String?
   aiInstructions String?
-  isActive       Boolean         @default(true)
-  createdAt      DateTime        @default(now())
+  isActive       Boolean                  @default(true)
+  createdAt      DateTime                 @default(now())
   templates      EmailTemplate[]
   sessions       EmailSession[]
+  knowledgeBases CampaignKnowledgeBase[]
 }
 
 model KnowledgeBase {
-  id        String   @id @default(cuid())
+  id        String                   @id @default(cuid())
   title     String
   content   String
   fileName  String
   fileType  String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  isGlobal  Boolean                  @default(true)
+  createdAt DateTime                 @default(now())
+  updatedAt DateTime                 @updatedAt
+  campaigns CampaignKnowledgeBase[]
+}
+
+model CampaignKnowledgeBase {
+  campaignId      String
+  knowledgeBaseId String
+  campaign        Campaign      @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  knowledgeBase   KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+
+  @@id([campaignId, knowledgeBaseId])
 }
 
 model EmailTemplate {

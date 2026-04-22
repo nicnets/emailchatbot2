@@ -38,10 +38,14 @@ export default function DashboardClient({ campaigns }: DashboardClientProps) {
     setResult(null)
     setLoading(true)
 
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 90_000)
+
     try {
       const response = await fetch('/api/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           campaignId: selectedCampaignId,
           inboundEmail: emailText,
@@ -56,9 +60,14 @@ export default function DashboardClient({ campaigns }: DashboardClientProps) {
 
       const data = await response.json() as GenerateResult
       setResult(data)
-    } catch {
-      setError('Network error. Please check your connection and try again.')
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        setError('Request timed out. The AI is taking too long — please try again.')
+      } else {
+        setError('Network error. Please check your connection and try again.')
+      }
     } finally {
+      clearTimeout(timeout)
       setLoading(false)
     }
   }

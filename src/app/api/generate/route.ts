@@ -48,7 +48,15 @@ export async function POST(request: Request) {
         },
       },
     }),
-    prisma.knowledgeBase.findMany({ orderBy: { createdAt: 'asc' } }),
+    prisma.knowledgeBase.findMany({
+      where: {
+        OR: [
+          { isGlobal: true },
+          { campaigns: { some: { campaignId } } },
+        ],
+      },
+      orderBy: { createdAt: 'asc' },
+    }),
   ])
 
   if (!campaign) {
@@ -74,15 +82,18 @@ export async function POST(request: Request) {
   let rawContent: string
   try {
     const openai = await getOpenAIClient()
-    const response = await openai.chat.completions.create({
-      model: 'gpt-4o',
-      max_tokens: 1500,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userMessage },
-      ],
-      response_format: { type: 'json_object' },
-    })
+    const response = await openai.chat.completions.create(
+      {
+        model: 'gpt-4o',
+        max_tokens: 1500,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userMessage },
+        ],
+        response_format: { type: 'json_object' },
+      },
+      { timeout: 80_000 }
+    )
     rawContent = response.choices[0]?.message?.content ?? ''
   } catch (err) {
     const message = err instanceof Error ? err.message : 'AI generation failed'

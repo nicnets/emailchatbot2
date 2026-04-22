@@ -10,7 +10,16 @@ export async function GET() {
 
   const entries = await prisma.knowledgeBase.findMany({
     orderBy: { createdAt: 'desc' },
-    select: { id: true, title: true, fileName: true, fileType: true, createdAt: true, updatedAt: true },
+    select: {
+      id: true,
+      title: true,
+      fileName: true,
+      fileType: true,
+      isGlobal: true,
+      createdAt: true,
+      updatedAt: true,
+      campaigns: { select: { campaignId: true, campaign: { select: { name: true } } } },
+    },
   })
 
   return NextResponse.json(entries)
@@ -31,6 +40,8 @@ export async function POST(request: Request) {
 
   const title = (formData.get('title') as string | null)?.trim()
   const file = formData.get('file') as File | null
+  const isGlobalRaw = formData.get('isGlobal') as string | null
+  const campaignIdsRaw = formData.get('campaignIds') as string | null
 
   if (!title) {
     return NextResponse.json({ error: 'Title is required' }, { status: 400 })
@@ -38,6 +49,9 @@ export async function POST(request: Request) {
   if (!file) {
     return NextResponse.json({ error: 'File is required' }, { status: 400 })
   }
+
+  const isGlobal = isGlobalRaw !== 'false'
+  const campaignIds: string[] = campaignIdsRaw ? (JSON.parse(campaignIdsRaw) as string[]) : []
 
   const fileName = file.name
   const ext = fileName.split('.').pop()?.toLowerCase() ?? ''
@@ -64,7 +78,19 @@ export async function POST(request: Request) {
   }
 
   const entry = await prisma.knowledgeBase.create({
-    data: { title, content, fileName, fileType: ext },
+    data: {
+      title,
+      content,
+      fileName,
+      fileType: ext,
+      isGlobal,
+      campaigns: !isGlobal && campaignIds.length > 0
+        ? { create: campaignIds.map((campaignId) => ({ campaignId })) }
+        : undefined,
+    },
+    include: {
+      campaigns: { select: { campaignId: true, campaign: { select: { name: true } } } },
+    },
   })
 
   return NextResponse.json(entry, { status: 201 })
